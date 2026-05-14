@@ -1,4 +1,3 @@
-import org.gradle.api.plugins.jvm.JvmTestSuite
 import org.springframework.boot.gradle.plugin.SpringBootPlugin
 
 plugins {
@@ -6,29 +5,31 @@ plugins {
     id("org.springframework.boot")
 }
 
-testing {
-    suites {
-        val integrationTest by registering(JvmTestSuite::class) {
-            dependencies {
-                implementation(project())
-                implementation(platform(SpringBootPlugin.BOM_COORDINATES))
-                implementation("org.springframework.boot:spring-boot-starter-test")
-                runtimeOnly("org.junit.platform:junit-platform-launcher")
-            }
+val mainSourceSet = sourceSets.main.get()
 
-            targets {
-                all {
-                    testTask.configure {
-                        description = "Runs repository-level integration tests."
-                        group = "verification"
-                        shouldRunAfter(tasks.named("test"))
-                    }
-                }
-            }
-        }
-    }
+val integrationTestSourceSet = sourceSets.create("integrationTest") {
+    compileClasspath += mainSourceSet.output + mainSourceSet.compileClasspath
+    runtimeClasspath += output + compileClasspath
+}
+
+configurations[integrationTestSourceSet.implementationConfigurationName].extendsFrom(configurations.testImplementation.get())
+configurations[integrationTestSourceSet.runtimeOnlyConfigurationName].extendsFrom(configurations.testRuntimeOnly.get())
+
+dependencies {
+    add(integrationTestSourceSet.implementationConfigurationName, platform(SpringBootPlugin.BOM_COORDINATES))
+    add(integrationTestSourceSet.implementationConfigurationName, "org.springframework.boot:spring-boot-starter-test")
+    add(integrationTestSourceSet.runtimeOnlyConfigurationName, "org.junit.platform:junit-platform-launcher")
+}
+
+val integrationTest by tasks.registering(Test::class) {
+    description = "Runs repository-level integration tests."
+    group = "verification"
+    testClassesDirs = integrationTestSourceSet.output.classesDirs
+    classpath = integrationTestSourceSet.runtimeClasspath
+    shouldRunAfter(tasks.named("test"))
+    useJUnitPlatform()
 }
 
 tasks.named("check") {
-    dependsOn(testing.suites.named("integrationTest"))
+    dependsOn(integrationTest)
 }

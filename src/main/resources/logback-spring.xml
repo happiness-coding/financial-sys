@@ -14,7 +14,9 @@
                 </loggerName>
                 <message/>
                 <mdc/>
-                <globalCustomFields>{"service":"${service}"}</globalCustomFields>
+                <pattern>
+                    <pattern>{"service":"${service}"}</pattern>
+                </pattern>
                 <stackTrace/>
             </providers>
         </encoder>

@@ -2,13 +2,13 @@ package com.company.apps.liquidity.application.handler;
 
 import com.company.apps.common.event.DomainEventPublisher;
 import com.company.apps.common.logging.CorrelationContext;
+import com.company.apps.common.logging.LogContext;
 import com.company.apps.liquidity.application.command.ReserveLiquidityCommand;
 import com.company.apps.liquidity.domain.event.LiquidityReservedEvent;
 import com.company.apps.liquidity.domain.model.LiquidityAccount;
 import com.company.apps.liquidity.domain.repository.LiquidityAccountRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.slf4j.MDC;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,15 +29,21 @@ public class ReserveLiquidityHandler {
 
     @Transactional
     public void handle(ReserveLiquidityCommand command) {
-        MDC.put("module", "liquidity-manager");
-        try {
+        try (LogContext ignored = LogContext.with(
+                "module", "liquidity-manager",
+                "operation", "reserveLiquidity",
+                "accountId", command.accountId(),
+                "amount", command.amount().amount().toPlainString(),
+                "currency", command.amount().currency().getCurrencyCode()
+        )) {
             LiquidityAccount account = repository.findByAccountId(command.accountId())
                     .orElseThrow(() -> new IllegalArgumentException("liquidity account not found"));
             account.reserve(command.amount());
             repository.save(account);
 
+            String eventId = UUID.randomUUID().toString();
             eventPublisher.publish(new LiquidityReservedEvent(
-                    UUID.randomUUID().toString(),
+                    eventId,
                     CorrelationContext.currentCorrelationId(),
                     Instant.now(),
                     command.accountId(),
@@ -45,10 +51,13 @@ public class ReserveLiquidityHandler {
                     command.amount().currency().getCurrencyCode()
             ));
 
-            log.info("AWM-LIQUIDITY-RESERVE-001 Liquidity reserved accountId={} amount={} currency={}",
-                    command.accountId(), command.amount().amount(), command.amount().currency());
-        } finally {
-            MDC.remove("module");
+            try (LogContext reservedContext = LogContext.with(
+                    "logCode", "AWM-LIQUIDITY-RESERVE-001",
+                    "eventId", eventId,
+                    "status", "RESERVED"
+            )) {
+                log.info("Liquidity reserved");
+            }
         }
     }
 }

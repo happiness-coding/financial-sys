@@ -1,36 +1,34 @@
 # Gradle Introduction
 
-This project uses Gradle as the build tool. Gradle compiles the Java code, runs tests, packages the Spring Boot application, manages dependencies, and helps make builds repeatable across developer machines and CI.
+This project uses Gradle to compile Java code, run tests, package the Spring Boot application, and manage dependencies.
 
-You normally do not need to install Gradle manually. Use the wrapper script that is committed with the project.
-
-## Common Commands
-
-Run these commands from the project root.
+Use the Gradle wrapper from the project root:
 
 ```bash
 ./gradlew build
 ```
 
-Compiles all modules, runs unit tests and integration tests, and builds the application JAR.
+Avoid using a locally installed `gradle` command. The wrapper keeps everyone on the same Gradle version.
+
+## Common Commands
+
+```bash
+./gradlew build
+```
+
+Compiles all modules, runs tests, runs integration tests, and builds the application.
 
 ```bash
 ./gradlew clean build
 ```
 
-Deletes previous build outputs and runs a fresh build.
-
-```bash
-./gradlew test
-```
-
-Runs root project unit tests. In this project most module tests are under subprojects, so `build` is usually more useful.
+Deletes previous build output and runs a fresh build.
 
 ```bash
 ./gradlew :access-manager:test
 ```
 
-Runs tests for one module only.
+Runs tests for one module.
 
 ```bash
 ./gradlew integrationTest
@@ -54,7 +52,7 @@ Shows available Gradle tasks.
 ./gradlew dependencies
 ```
 
-Shows the dependency tree. You can scope it to a module:
+Shows dependency trees. For one module:
 
 ```bash
 ./gradlew :access-manager:dependencies --configuration compileClasspath
@@ -66,227 +64,201 @@ This is a multi-module Gradle project:
 
 ```text
 apps-workflow-manager
+├── build.gradle.kts
+├── settings.gradle.kts
+├── gradle/libs.versions.toml
 ├── apps-common
 ├── access-manager
 ├── liquidity-manager
 └── build-logic
 ```
 
-The root project is the runnable Spring Boot application. The business modules are Java library modules.
+The root project is the runnable Spring Boot application.
 
-## Gradle Files In This Project
+The submodules are Java library modules:
 
-### `gradlew` and `gradlew.bat`
+- `apps-common`: shared code used by other modules
+- `access-manager`: access/payment instruction logic
+- `liquidity-manager`: liquidity-related logic
 
-These are the Gradle wrapper scripts.
+The root application depends on the library modules and packages them into the final Spring Boot application.
 
-- `gradlew` is for macOS/Linux.
-- `gradlew.bat` is for Windows.
+## Gradle Knowledge
 
-Always use `./gradlew` instead of a locally installed `gradle` command. This guarantees everyone uses the same Gradle version.
+### Project
 
-### `gradle/wrapper/gradle-wrapper.properties`
-
-Defines the Gradle version used by the wrapper.
-
-Important fields:
-
-```properties
-distributionUrl=https\://services.gradle.org/distributions/gradle-9.5.1-bin.zip
-distributionSha256Sum=...
-```
-
-`distributionUrl` tells Gradle which Gradle distribution to download.
-
-`distributionSha256Sum` verifies that the downloaded Gradle ZIP is exactly the expected file. This protects the project from corrupted or tampered Gradle distributions.
-
-### `settings.gradle.kts`
-
-Defines the Gradle project layout.
-
-It includes:
-
-- plugin repositories
-- central dependency repositories
-- included build logic
-- project name
-- module list
-
-Example:
-
-```kotlin
-include("apps-common", "access-manager", "liquidity-manager")
-```
-
-This is where Gradle learns that the project has these modules.
-
-### `build.gradle.kts`
-
-This is the root project build file.
-
-In this project, the root build file represents the runnable Spring Boot application. It declares:
-
-- the Spring Boot application convention plugin
-- dependencies on business modules
-- root application dependencies such as web, actuator, validation, and logging
-
-The root project is where `bootJar` and `bootRun` come from.
-
-### `access-manager/build.gradle.kts`
-
-Build file for the `access-manager` module.
-
-This module handles core banking payment instruction ingress, such as `pacs.008` and `pacs.009`.
-
-It applies the Java library convention and declares only dependencies needed by this module.
-
-### `liquidity-manager/build.gradle.kts`
-
-Build file for the `liquidity-manager` module.
-
-This module owns liquidity-related domain and application logic.
-
-It is also a Java library module.
-
-### `apps-common/build.gradle.kts`
-
-Build file for shared common code.
+In Gradle, each module is called a project.
 
 Examples:
 
-- correlation ID handling
-- domain event publisher abstraction
-- common error response
-- money value object
+```text
+:                    root project
+:apps-common         subproject
+:access-manager      subproject
+:liquidity-manager   subproject
+```
 
-Common code should stay small and generic. Avoid turning `apps-common` into a dumping ground.
+The `:` syntax is Gradle's project path syntax.
 
-### `gradle/libs.versions.toml`
+### Task
 
-This is the version catalog.
+A task is one unit of build work.
 
-It centralizes dependency and plugin coordinates. Instead of repeating dependency strings everywhere, build files can reference aliases such as:
+Examples:
+
+```text
+compileJava
+test
+jar
+bootJar
+bootRun
+integrationTest
+build
+```
+
+When you run:
+
+```bash
+./gradlew build
+```
+
+Gradle runs a graph of tasks. `build` depends on other tasks such as compile, test, check, and package tasks.
+
+### Plugin
+
+A Gradle plugin is reusable build behavior.
+
+The built-in Java plugin:
+
+```kotlin
+plugins {
+    java
+}
+```
+
+adds Java build features:
+
+```text
+compileJava
+test
+jar
+implementation
+testImplementation
+```
+
+The built-in Java Library plugin:
+
+```kotlin
+plugins {
+    `java-library`
+}
+```
+
+adds Java library behavior, including the `api(...)` dependency scope.
+
+The Spring Boot plugin:
+
+```kotlin
+plugins {
+    id("org.springframework.boot")
+}
+```
+
+adds Spring Boot behavior:
+
+```text
+bootRun
+bootJar
+Spring Boot executable packaging
+```
+
+This project also has custom plugins from `build-logic`:
+
+```kotlin
+id("apps.java-library")
+id("apps.spring-boot-application")
+```
+
+These are our own reusable build rules.
+
+### Configuration
+
+A configuration is a dependency bucket.
+
+Common configurations:
+
+```kotlin
+implementation(...)
+```
+
+Use this for dependencies needed by the module's production code.
+
+```kotlin
+api(...)
+```
+
+Use this in library modules when consumers of this module also need to see the dependency.
+
+```kotlin
+compileOnly(...)
+```
+
+Use this when the dependency is needed only to compile, but is provided at runtime by something else.
+
+```kotlin
+testImplementation(...)
+```
+
+Use this for dependencies needed by tests.
+
+```kotlin
+testRuntimeOnly(...)
+```
+
+Use this for dependencies needed only when tests run.
+
+Prefer the narrowest configuration that works.
+
+### Version Catalog
+
+The file `gradle/libs.versions.toml` is the version catalog.
+
+It gives dependencies short aliases:
+
+```toml
+spring-context = { module = "org.springframework:spring-context" }
+```
+
+Then build files can use:
 
 ```kotlin
 implementation(libs.spring.context)
-testImplementation(libs.spring.boot.starter.test)
 ```
 
-Benefits:
+This avoids repeating dependency strings everywhere.
 
-- one place to review dependencies
-- easier upgrades
-- less typo risk
-- better IDE support
+### BOM
 
-### `gradle.properties`
+BOM means Bill of Materials.
 
-Defines project-wide Gradle properties.
+The Spring Boot BOM manages compatible dependency versions for Spring and related libraries.
 
-Current examples:
+That is why this alias has no explicit version:
 
-```properties
-org.gradle.caching=true
-org.gradle.configuration-cache=true
-org.gradle.parallel=true
+```toml
+spring-context = { module = "org.springframework:spring-context" }
 ```
 
-These improve build speed by enabling:
+The version comes from Spring Boot.
 
-- build cache
-- configuration cache
-- parallel project execution
+## Important Files
 
-It also defines project identity:
+### `gradlew` and `gradlew.bat`
 
-```properties
-appGroup=com.company.apps
-appVersion=0.1.0-SNAPSHOT
-```
+These are wrapper scripts.
 
-### `build-logic`
-
-This folder contains custom Gradle convention plugins.
-
-Instead of copying the same Java/toolchain/test setup into every module, we define reusable build rules here.
-
-Important files:
-
-```text
-build-logic/build.gradle.kts
-build-logic/settings.gradle.kts
-build-logic/src/main/kotlin/apps.java-common.gradle.kts
-build-logic/src/main/kotlin/apps.java-library.gradle.kts
-build-logic/src/main/kotlin/apps.spring-boot-application.gradle.kts
-```
-
-The convention plugins define things like:
-
-- Java 21 toolchain
-- dependency locking
-- Spring Boot BOM usage
-- JUnit Platform setup
-- common test dependencies
-- integration test suite
-
-This is a modern Gradle pattern for enterprise projects because it keeps module build files small and consistent.
-
-### `gradle.lockfile`
-
-Dependency lockfiles pin the exact dependency versions resolved by Gradle.
-
-This project has lockfiles at:
-
-```text
-gradle.lockfile
-access-manager/gradle.lockfile
-apps-common/gradle.lockfile
-liquidity-manager/gradle.lockfile
-build-logic/gradle.lockfile
-```
-
-Why this matters:
-
-- builds are more repeatable
-- CI and local machines resolve the same versions
-- dependency upgrades become explicit changes
-
-When dependencies intentionally change, update locks with:
-
-```bash
-./gradlew build --write-locks
-```
-
-### `gradle/verification-metadata.xml`
-
-This file stores checksums for downloaded dependencies.
-
-Gradle uses it to verify that dependency artifacts have not changed unexpectedly.
-
-This is a supply-chain security feature. It is especially important for financial systems because dependencies are part of the trusted runtime.
-
-The file can contain checksums for different artifact types:
-
-- binary JARs, used to compile and run the application
-- POM/module metadata, used by Gradle to understand dependencies
-- source JARs, often downloaded by IntelliJ for code navigation
-- Gradle distribution artifacts, used by Gradle tooling
-
-When adding or upgrading dependencies, update verification metadata with:
-
-```bash
-./gradlew --write-verification-metadata sha256 build
-```
-
-Review the generated changes before committing.
-
-Important: IntelliJ may resolve extra `*-sources.jar` files during Gradle reload. A command-line build may not resolve those files. If IntelliJ reports missing checksums for source JARs, add those checksums to this file and commit the update.
-
-## Important Concepts
-
-### Wrapper
-
-The Gradle wrapper lets the project control its Gradle version.
+- `gradlew` is for macOS/Linux.
+- `gradlew.bat` is for Windows.
 
 Use:
 
@@ -294,79 +266,363 @@ Use:
 ./gradlew build
 ```
 
-Avoid:
+### `gradle/wrapper/gradle-wrapper.properties`
 
-```bash
-gradle build
+This defines the Gradle version used by the project.
+
+Current version:
+
+```properties
+distributionUrl=https\://services.gradle.org/distributions/gradle-8.14.5-bin.zip
 ```
 
-The second command uses whatever Gradle version is installed on your machine, which can create inconsistent behavior.
+If this version changes, everyone who uses `./gradlew` will use the new Gradle version.
 
-### Tasks
+### `settings.gradle.kts`
 
-A Gradle task is a unit of work.
+This file defines the project layout and where plugins/dependencies can be resolved from.
 
-Examples:
-
-- `compileJava`
-- `test`
-- `integrationTest`
-- `bootRun`
-- `bootJar`
-- `build`
-
-Tasks can depend on other tasks. For example, `build` depends on compilation and tests.
-
-### Projects and Modules
-
-Gradle calls each module a project.
-
-Examples:
-
-- root project: `apps-workflow-manager`
-- subproject: `:access-manager`
-- subproject: `:apps-common`
-- subproject: `:liquidity-manager`
-
-To run a task for a specific module:
-
-```bash
-./gradlew :liquidity-manager:test
-```
-
-### Configurations
-
-A configuration is a dependency bucket.
-
-Common examples:
-
-- `implementation`: needed to compile and run production code
-- `api`: exposed to consumers of a library module
-- `compileOnly`: needed only during compilation
-- `testImplementation`: needed for tests
-- `testRuntimeOnly`: needed only when tests run
-
-Prefer the narrowest configuration that works.
-
-### Spring Boot BOM
-
-BOM means Bill of Materials.
-
-The Spring Boot BOM manages compatible versions for Spring and related dependencies. This allows us to declare many dependencies without hardcoding versions.
-
-Example:
+Current file:
 
 ```kotlin
-implementation(libs.spring.context)
+pluginManagement {
+    includeBuild("build-logic")
+
+    repositories {
+        gradlePluginPortal()
+        mavenCentral()
+    }
+}
+
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories { mavenCentral() }
+}
+
+rootProject.name = "apps-workflow-manager"
+include("apps-common", "access-manager", "liquidity-manager")
 ```
 
-The version is supplied by the Spring Boot BOM.
+Line by line:
 
-### Convention Plugins
+```kotlin
+pluginManagement {
+```
 
-Convention plugins are reusable Gradle build rules.
+Configures where Gradle should look for plugins.
 
-Instead of this in every module:
+```kotlin
+includeBuild("build-logic")
+```
+
+Tells Gradle: custom plugins can be found in the local `build-logic` folder.
+
+This is why root and submodules can use:
+
+```kotlin
+id("apps.java-library")
+```
+
+```kotlin
+repositories {
+    gradlePluginPortal()
+    mavenCentral()
+}
+```
+
+Tells Gradle where external plugins can be downloaded from.
+
+```kotlin
+dependencyResolutionManagement {
+```
+
+Configures where normal dependencies are resolved from.
+
+```kotlin
+repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+```
+
+Forces repositories to be declared centrally here instead of inside every module.
+
+```kotlin
+repositories { mavenCentral() }
+```
+
+Normal dependencies come from Maven Central.
+
+```kotlin
+rootProject.name = "apps-workflow-manager"
+```
+
+Sets the root project name.
+
+```kotlin
+include("apps-common", "access-manager", "liquidity-manager")
+```
+
+Registers the three submodules.
+
+### Root `build.gradle.kts`
+
+The root build file represents the runnable Spring Boot application.
+
+Current file:
+
+```kotlin
+plugins {
+    id("apps.spring-boot-application")
+}
+
+dependencies {
+    implementation(project(":apps-common"))
+    implementation(project(":access-manager"))
+    implementation(project(":liquidity-manager"))
+
+    implementation(libs.spring.boot.starter.web)
+    implementation(libs.spring.boot.starter.actuator)
+    implementation(libs.spring.boot.starter.validation)
+    implementation(libs.logstash.logback.encoder)
+
+    testImplementation(libs.spring.boot.starter.test)
+}
+```
+
+Line by line:
+
+```kotlin
+plugins {
+    id("apps.spring-boot-application")
+}
+```
+
+Applies our custom Spring Boot application setup from `build-logic`.
+
+This gives the root project:
+
+```text
+Java setup
+Spring Boot plugin
+bootRun
+bootJar
+integrationTest
+common test setup
+```
+
+```kotlin
+dependencies {
+```
+
+Declares dependencies for the root application.
+
+```kotlin
+implementation(project(":apps-common"))
+implementation(project(":access-manager"))
+implementation(project(":liquidity-manager"))
+```
+
+The root app depends on internal modules.
+
+```kotlin
+implementation(libs.spring.boot.starter.web)
+```
+
+Adds Spring Web MVC and embedded web server dependencies.
+
+```kotlin
+implementation(libs.spring.boot.starter.actuator)
+```
+
+Adds Spring Boot Actuator endpoints.
+
+```kotlin
+implementation(libs.spring.boot.starter.validation)
+```
+
+Adds validation support.
+
+```kotlin
+implementation(libs.logstash.logback.encoder)
+```
+
+Adds structured JSON logging support.
+
+```kotlin
+testImplementation(libs.spring.boot.starter.test)
+```
+
+Adds Spring Boot testing dependencies.
+
+### Module `build.gradle.kts` Files
+
+Each module declares its own plugin and dependencies.
+
+Example from `access-manager`:
+
+```kotlin
+plugins {
+    id("apps.java-library")
+}
+
+dependencies {
+    implementation(project(":apps-common"))
+    implementation(libs.spring.context)
+    implementation(libs.spring.tx)
+    implementation(libs.spring.web)
+    implementation(libs.jakarta.validation.api)
+    testImplementation(libs.spring.boot.starter.test)
+    testRuntimeOnly(libs.jakarta.servlet.api)
+    testRuntimeOnly(libs.spring.boot.starter.jackson)
+    testRuntimeOnly(libs.spring.boot.starter.validation)
+    testRuntimeOnly(libs.spring.webmvc)
+}
+```
+
+This means:
+
+- `access-manager` is a Java library module.
+- it depends on `apps-common`.
+- it uses Spring Context, transactions, web abstractions, and validation.
+- it has Spring Boot test support.
+
+## Why Library Modules Do Not Use The Spring Boot Plugin
+
+Submodules like `access-manager`, `liquidity-manager`, and `apps-common` use:
+
+```kotlin
+plugins {
+    id("apps.java-library")
+}
+```
+
+They do not use:
+
+```kotlin
+id("apps.spring-boot-application")
+```
+
+because they are not runnable applications.
+
+They are library modules used by the root application.
+
+A library module should:
+
+```text
+compile Java code
+run its tests
+produce a normal JAR
+be consumed by another module
+```
+
+The Spring Boot application module should:
+
+```text
+have the application entry point
+run with bootRun
+package with bootJar
+assemble all internal modules into one app
+```
+
+If `access-manager` used the Spring Boot plugin, Gradle would add app-specific behavior like `bootJar` and `bootRun` to a module that is not supposed to run by itself.
+
+Rule:
+
+```text
+Use apps.java-library for reusable code modules.
+Use apps.spring-boot-application for the runnable application module.
+```
+
+## Build Logic
+
+`build-logic` contains reusable Gradle convention plugins.
+
+Think of it as:
+
+```text
+build-logic = our shared Gradle build rules
+```
+
+It is similar in purpose to shared build configuration in a Maven parent POM, but Gradle modules apply it explicitly.
+
+### `build-logic/settings.gradle.kts`
+
+This is the settings file for the `build-logic` build itself.
+
+Important part:
+
+```kotlin
+versionCatalogs {
+    create("libs") {
+        from(files("../gradle/libs.versions.toml"))
+    }
+}
+```
+
+This lets `build-logic` use the same `libs` version catalog as the main build.
+
+### `build-logic/build.gradle.kts`
+
+Current file:
+
+```kotlin
+plugins {
+    `kotlin-dsl`
+}
+
+dependencies {
+    implementation(libs.spring.boot.gradle.plugin)
+}
+```
+
+Line by line:
+
+```kotlin
+plugins {
+    `kotlin-dsl`
+}
+```
+
+Means this folder contains Gradle plugins written with Kotlin DSL.
+
+```kotlin
+dependencies {
+    implementation(libs.spring.boot.gradle.plugin)
+}
+```
+
+Adds Spring Boot Gradle plugin classes to `build-logic`.
+
+This is needed because our custom plugins use:
+
+```kotlin
+import org.springframework.boot.gradle.plugin.SpringBootPlugin
+```
+
+and:
+
+```kotlin
+SpringBootPlugin.BOM_COORDINATES
+```
+
+### `apps.java-common.gradle.kts`
+
+This is the base plugin used by Java modules.
+
+Current shape:
+
+```kotlin
+plugins {
+    java
+}
+```
+
+Applies Gradle's Java plugin.
+
+```kotlin
+group = providers.gradleProperty("appGroup").get()
+version = providers.gradleProperty("appVersion").get()
+```
+
+Reads `appGroup` and `appVersion` from `gradle.properties`.
 
 ```kotlin
 java {
@@ -376,7 +632,167 @@ java {
 }
 ```
 
-We apply:
+Uses Java 21 for compilation.
+
+```kotlin
+"implementation"(platform(SpringBootPlugin.BOM_COORDINATES))
+"testImplementation"(platform(SpringBootPlugin.BOM_COORDINATES))
+```
+
+Imports Spring Boot's dependency management for production and test dependencies.
+
+```kotlin
+"testImplementation"("org.junit.jupiter:junit-jupiter")
+"testImplementation"("org.assertj:assertj-core")
+"testImplementation"("org.mockito:mockito-junit-jupiter")
+```
+
+Adds common test libraries.
+
+```kotlin
+"testRuntimeOnly"("org.junit.platform:junit-platform-launcher")
+```
+
+Adds the JUnit test launcher at test runtime.
+
+```kotlin
+plugins.withId("java-library") {
+    dependencies {
+        "api"(platform(SpringBootPlugin.BOM_COORDINATES))
+    }
+}
+```
+
+If the module is a Java library, also expose the Spring Boot BOM to its `api` configuration.
+
+```kotlin
+tasks.withType<Test>().configureEach {
+    useJUnitPlatform()
+}
+```
+
+Makes all test tasks use JUnit Platform.
+
+### `apps.java-library.gradle.kts`
+
+Current file:
+
+```kotlin
+plugins {
+    `java-library`
+    id("apps.java-common")
+}
+```
+
+This plugin combines:
+
+```text
+Gradle java-library behavior
+our common Java setup
+```
+
+A module that applies `apps.java-library` gets:
+
+```text
+Java compilation
+normal JAR packaging
+api/implementation dependency separation
+Java 21
+Spring Boot BOM
+JUnit setup
+common test dependencies
+```
+
+### `apps.spring-boot-application.gradle.kts`
+
+Current shape:
+
+```kotlin
+plugins {
+    id("apps.java-common")
+    id("org.springframework.boot")
+}
+```
+
+This combines:
+
+```text
+our common Java setup
+Spring Boot application behavior
+```
+
+Then it registers:
+
+```kotlin
+val integrationTest by registering(JvmTestSuite::class)
+```
+
+This creates a separate integration test suite.
+
+```kotlin
+implementation(project())
+implementation(platform(SpringBootPlugin.BOM_COORDINATES))
+implementation("org.springframework.boot:spring-boot-starter-test")
+runtimeOnly("org.junit.platform:junit-platform-launcher")
+```
+
+These are dependencies for integration tests.
+
+```kotlin
+shouldRunAfter(tasks.named("test"))
+```
+
+Integration tests should run after normal unit tests.
+
+```kotlin
+tasks.named("check") {
+    dependsOn(testing.suites.named("integrationTest"))
+}
+```
+
+Makes `./gradlew build` run integration tests too, because `build` depends on `check`.
+
+## Build Flow
+
+When you run:
+
+```bash
+./gradlew build
+```
+
+Gradle roughly does this:
+
+1. Reads `settings.gradle.kts`.
+2. Finds `build-logic` through `includeBuild("build-logic")`.
+3. Builds/loads custom plugins from `build-logic`.
+4. Registers subprojects: `apps-common`, `access-manager`, `liquidity-manager`.
+5. Reads root `build.gradle.kts`.
+6. Applies `apps.spring-boot-application` to the root project.
+7. Reads each submodule's `build.gradle.kts`.
+8. Applies `apps.java-library` to library modules.
+9. Resolves dependencies from Maven Central.
+10. Runs the task graph for `build`.
+
+## Maven Comparison
+
+If you come from Maven:
+
+```text
+Maven parent POM shared plugin config
+≈ Gradle build-logic convention plugins
+```
+
+```text
+Maven dependencyManagement
+≈ Gradle version catalog + Spring Boot BOM
+```
+
+```text
+Maven module inherits parent automatically
+≈ Gradle module explicitly applies a convention plugin
+```
+
+Gradle is more explicit. A module usually says which build rules it wants:
 
 ```kotlin
 plugins {
@@ -384,11 +800,43 @@ plugins {
 }
 ```
 
-That keeps module build files short and consistent.
+## Working With Multiple Modules
 
-## How To Add A Dependency
+### Add A New Library Module
 
-1. Add it to `gradle/libs.versions.toml`.
+1. Create a folder:
+
+```text
+new-module
+```
+
+2. Add it to `settings.gradle.kts`:
+
+```kotlin
+include("new-module")
+```
+
+3. Create `new-module/build.gradle.kts`:
+
+```kotlin
+plugins {
+    id("apps.java-library")
+}
+
+dependencies {
+    implementation(project(":apps-common"))
+}
+```
+
+4. Run:
+
+```bash
+./gradlew build
+```
+
+### Add A Dependency
+
+1. Add an alias in `gradle/libs.versions.toml`.
 
 Example:
 
@@ -397,7 +845,7 @@ Example:
 xmlunit = { module = "org.xmlunit:xmlunit-core", version = "2.10.0" }
 ```
 
-2. Use it in the module build file.
+2. Use the alias in the module that needs it.
 
 Example:
 
@@ -405,311 +853,84 @@ Example:
 testImplementation(libs.xmlunit)
 ```
 
-3. Update lockfiles and verification metadata.
+3. Run:
 
 ```bash
-./gradlew build --write-locks
-./gradlew --write-verification-metadata sha256 build
+./gradlew build
 ```
 
-4. Reload Gradle in IntelliJ.
+### Choose The Right Dependency Scope
 
-IntelliJ may download source JARs for IDE navigation. If dependency verification fails with missing checksums for `*-sources.jar`, update `gradle/verification-metadata.xml` with those source artifact checksums too.
+Use `implementation` by default:
 
-5. Run final verification.
-
-```bash
-./gradlew clean build --warning-mode all
+```kotlin
+implementation(libs.spring.context)
 ```
 
-6. Review and commit all build metadata changes.
+Use `api` only when consumers of your module need that dependency in their compile classpath:
 
-Usually this means:
-
-```text
-gradle/libs.versions.toml
-gradle.lockfile
-*/gradle.lockfile
-build-logic/gradle.lockfile
-gradle/verification-metadata.xml
+```kotlin
+api(libs.slf4j.api)
 ```
 
-Do not commit these files blindly. Check that the changed dependencies are expected.
+Use `compileOnly` when something is provided elsewhere:
 
-## Dependency Verification And Checksums
-
-Dependency verification is Gradle's way of saying:
-
-```text
-Only use this artifact if its checksum matches what we have approved.
+```kotlin
+compileOnly(libs.jakarta.servlet.api)
 ```
 
-This protects the build from accidental or malicious artifact changes.
+Use `testImplementation` for test libraries:
 
-### Missing Checksum
-
-Example:
-
-```text
-Dependency verification failed
-Checksums are missing from verification metadata
-```
-
-Meaning:
-
-- Gradle downloaded an artifact.
-- The artifact is not listed in `gradle/verification-metadata.xml`.
-- Gradle does not know whether the artifact is trusted yet.
-
-This is common after:
-
-- adding a new dependency
-- upgrading a dependency
-- upgrading Gradle or Kotlin
-- reloading Gradle in IntelliJ
-- IntelliJ downloading `*-sources.jar` files for source navigation
-
-What to do:
-
-1. Confirm the error says missing checksum, not checksum mismatch.
-2. Confirm the artifact is expected.
-3. Add the checksum to `gradle/verification-metadata.xml`.
-4. Run `./gradlew build --warning-mode all`.
-5. Reload Gradle in IntelliJ.
-6. Commit the metadata update.
-
-### Checksum Mismatch
-
-Example:
-
-```text
-Dependency verification failed
-actual checksum did not match expected checksum
-```
-
-Meaning:
-
-- The artifact is already listed in `gradle/verification-metadata.xml`.
-- The downloaded file does not match the approved checksum.
-
-Treat this as suspicious.
-
-Do not simply overwrite the checksum. First check:
-
-- did the dependency version change intentionally?
-- is the artifact from the expected repository?
-- did someone modify `verification-metadata.xml` incorrectly?
-- is the local Gradle cache corrupted?
-- is there a supply-chain issue?
-
-For a checksum mismatch, it can be reasonable to clear the local Gradle cache for that artifact and download it again. For a missing checksum, cache cleaning usually does not help.
-
-### IntelliJ Source JAR Issue
-
-IntelliJ Gradle reload does more than `./gradlew build`.
-
-The IDE resolves extra artifacts so it can provide:
-
-- source code navigation
-- Gradle Kotlin DSL completion
-- build script highlighting
-- build-logic source assistance
-
-Those artifacts often look like:
-
-```text
-kotlin-stdlib-2.3.20-sources.jar
-spring-core-7.0.7-sources.jar
-gradle-kotlin-dsl-plugins-6.5.7-sources.jar
-```
-
-They are not runtime dependencies of the application. They are source attachments for IDE tooling. Gradle still verifies them because dependency verification applies to every resolved artifact.
-
-If the source JAR is expected and the error says missing checksum, add it to `gradle/verification-metadata.xml`.
-
-### How To Add Missing Verification Metadata
-
-First try Gradle's metadata writer:
-
-```bash
-./gradlew --write-verification-metadata sha256 build
-```
-
-If the missing artifact is only resolved by IntelliJ, this command may not see it. In that case:
-
-1. Open the generated dependency verification report.
-2. Find the missing artifact path.
-3. Calculate its checksum.
-4. Add it to `gradle/verification-metadata.xml`.
-
-Example checksum command:
-
-```bash
-openssl dgst -sha256 /path/to/artifact-sources.jar
-```
-
-The XML entry should be under the matching component:
-
-```xml
-<component group="org.example" name="example-lib" version="1.2.3">
-   <artifact name="example-lib-1.2.3-sources.jar">
-      <sha256 value="..." origin="Generated from IntelliJ source artifact resolution"/>
-   </artifact>
-</component>
-```
-
-After editing:
-
-```bash
-./gradlew help --configuration-cache
-./gradlew build --warning-mode all
-```
-
-Then reload Gradle in IntelliJ again.
-
-## How To Upgrade Gradle
-
-Use the wrapper task.
-
-```bash
-./gradlew wrapper \
-  --gradle-version 9.5.1 \
-  --distribution-type bin \
-  --gradle-distribution-sha256-sum <official-sha256>
-```
-
-Get the checksum from the official Gradle distribution checksum file.
-
-After upgrading:
-
-```bash
-./gradlew --version
-./gradlew clean build --warning-mode all
-```
-
-Commit the wrapper files together:
-
-```text
-gradlew
-gradlew.bat
-gradle/wrapper/gradle-wrapper.jar
-gradle/wrapper/gradle-wrapper.properties
+```kotlin
+testImplementation(libs.spring.boot.starter.test)
 ```
 
 ## Best Practices
 
-- Always use `./gradlew`, not local `gradle`.
-- Keep repositories centralized in `settings.gradle.kts`.
-- Do not add repositories inside module build files.
-- Keep module build files small.
-- Put shared build rules in `build-logic`.
-- Use `libs.versions.toml` for dependencies.
-- Use dependency locking for repeatable builds.
-- Use dependency verification for supply-chain safety.
-- Understand the difference between missing checksum and checksum mismatch.
-- Do not clean Gradle cache for missing checksum errors; update metadata instead.
-- Prefer narrow dependencies in library modules.
-- Keep Spring Boot starters mostly in the runnable application module.
-- Run `./gradlew clean build --warning-mode all` before opening a PR.
-- Review generated lockfile and verification metadata changes carefully.
-- Do not update many dependencies casually in the same change as business code.
-- For enterprise systems, treat build changes as production-impacting changes.
+- Keep module `build.gradle.kts` files small.
+- Put repeated build setup in `build-logic`.
+- Put dependency aliases in `gradle/libs.versions.toml`.
+- Do not apply the Spring Boot application plugin to library modules.
+- Prefer `implementation` over `api`.
+- Use `api` only when the dependency is part of the module's public API.
+- Keep `apps-common` small and generic.
+- Do not make every module depend on every other module.
+- Run the narrowest useful test during development, then run `./gradlew build` before committing.
 
-## Troubleshooting
+## What We Removed For Simplicity
 
-### Dependency cannot be resolved
+This repo does not currently use:
 
-Try:
+- dependency lockfiles
+- dependency verification metadata
+- Gradle distribution checksum validation
 
-```bash
-./gradlew dependencies
-```
+Those features are useful later for stricter reproducible and secure builds, but they add maintenance overhead while the repo is still being shaped.
 
-Check:
+If we add them back later:
 
-- is the dependency in `libs.versions.toml`?
-- is it used in the correct module?
-- is the version managed by Spring Boot BOM or explicitly declared?
-- do lockfiles need updating?
+- lockfiles pin exact resolved dependency versions
+- verification metadata pins artifact checksums
+- wrapper checksum verifies the downloaded Gradle distribution
 
-### Build fails after dependency change
+For now, dependency upgrades should be simple.
 
-Update locks and verification metadata:
+## Practical Rule
+
+For normal development:
 
 ```bash
-./gradlew build --write-locks
-./gradlew --write-verification-metadata sha256 build
+./gradlew build
 ```
 
-Then run:
+If you add code to one module, run that module's test task:
 
 ```bash
-./gradlew clean build
+./gradlew :liquidity-manager:test
 ```
 
-### Dependency verification fails in IntelliJ
-
-Read the error carefully.
-
-If it says:
-
-```text
-Checksums are missing from verification metadata
-```
-
-then the artifact is not approved yet. This often happens for IntelliJ source JARs.
-
-What to do:
-
-1. Open the dependency verification report shown by IntelliJ.
-2. Check whether the missing artifacts are expected.
-3. Add their checksums to `gradle/verification-metadata.xml`.
-4. Run:
-
-```bash
-./gradlew help --configuration-cache
-./gradlew build --warning-mode all
-```
-
-5. Reload Gradle in IntelliJ.
-
-If it says:
-
-```text
-checksum did not match
-```
-
-stop and investigate. That means Gradle found an artifact with a checksum different from the one already approved.
-
-### Should I clean the Gradle cache?
-
-Usually no.
-
-Do not clean cache for:
-
-- missing checksum
-- new dependency
-- IntelliJ source JAR missing from metadata
-
-Cleaning cache can help only when:
-
-- checksum mismatch suggests a corrupted local cached file
-- a download was interrupted
-- Gradle explicitly reports cache corruption
-
-For normal missing-checksum errors, cleaning cache will download the same artifact again and fail again.
-
-### IntelliJ does not see new dependencies
-
-Reload Gradle:
-
-- open the Gradle tool window
-- click Reload All Gradle Projects
-
-Or run:
+If you change Gradle files, run the full build:
 
 ```bash
 ./gradlew clean build
 ```
-
-Then reload the project in IntelliJ.

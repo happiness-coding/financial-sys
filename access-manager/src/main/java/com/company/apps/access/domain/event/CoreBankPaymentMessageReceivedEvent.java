@@ -4,7 +4,7 @@ import com.company.apps.common.event.DomainEvent;
 
 import java.time.Instant;
 
-public record PaymentInstructionReceivedEvent(
+public record CoreBankPaymentMessageReceivedEvent(
         String eventId,
         String correlationId,
         Instant occurredAt,

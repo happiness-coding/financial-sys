@@ -13,10 +13,6 @@ java {
     }
 }
 
-dependencyLocking {
-    lockAllConfigurations()
-}
-
 dependencies {
     "implementation"(platform(SpringBootPlugin.BOM_COORDINATES))
     "testImplementation"(platform(SpringBootPlugin.BOM_COORDINATES))
