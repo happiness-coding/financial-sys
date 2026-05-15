@@ -1,4 +1,4 @@
-FROM gradle:9-jdk21 AS build
+FROM gradle:8.4-jdk21 AS build
 WORKDIR /workspace
 COPY . .
 RUN gradle clean bootJar --no-daemon

@@ -273,7 +273,7 @@ This defines the Gradle version used by the project.
 Current version:
 
 ```properties
-distributionUrl=https\://services.gradle.org/distributions/gradle-8.14.5-bin.zip
+distributionUrl=https\://services.gradle.org/distributions/gradle-8.4-bin.zip
 ```
 
 If this version changes, everyone who uses `./gradlew` will use the new Gradle version.
@@ -471,7 +471,7 @@ dependencies {
     implementation(libs.jakarta.validation.api)
     testImplementation(libs.spring.boot.starter.test)
     testRuntimeOnly(libs.jakarta.servlet.api)
-    testRuntimeOnly(libs.spring.boot.starter.jackson)
+    testRuntimeOnly(libs.spring.boot.starter.json)
     testRuntimeOnly(libs.spring.boot.starter.validation)
     testRuntimeOnly(libs.spring.webmvc)
 }

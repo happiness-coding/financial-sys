@@ -11,7 +11,7 @@ dependencies {
     implementation(libs.jakarta.validation.api)
     testImplementation(libs.spring.boot.starter.test)
     testRuntimeOnly(libs.jakarta.servlet.api)
-    testRuntimeOnly(libs.spring.boot.starter.jackson)
+    testRuntimeOnly(libs.spring.boot.starter.json)
     testRuntimeOnly(libs.spring.boot.starter.validation)
     testRuntimeOnly(libs.spring.webmvc)
 }
